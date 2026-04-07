@@ -8736,10 +8736,22 @@ try {
         } elseif ($cfgPick >= 2 && $cfgPick <= 5 && $cfgMainMax > 0 && $cfgMainMax <= 9 && !$cfgHasExtra) {
             $isDailyGamePosted = true;
         } elseif ($pickLengthPosted >= 2 && $pickLengthPosted <= 5 && !$cfgHasExtra) {
-            // pick_length is only set by skaiPrepareAiSave for digit (daily) games (maxMain <= 9).
-            // Do NOT require $cfgMainMax > 0 here: $lotteryConfig is always empty [] at save time
-            // because the config-loading block runs AFTER this save handler in the page order.
-            $isDailyGamePosted = true;
+            // pick_length alone cannot confirm a daily game: standard pick-5 lotteries
+            // (Powerball, Mega Millions, EuroMillions) also post pick_length = 5.
+            // Guard: if the evidence payload explicitly identifies this as a standard lottery
+            // do NOT mark it as daily.  SKAI predictions always embed predictionMode in
+            // top_combos_json; daily games set 'daily_digit', standard lotteries set
+            // 'standard_lottery'.  Only treat as daily when predictionMode is absent or
+            // is 'daily_digit' (covers older payloads and genuine daily saves).
+            $__plEvMode = '';
+            if ($evidenceJson !== '') {
+                if (preg_match('/"predictionMode"\s*:\s*"([^"]+)"/', $evidenceJson, $__plM)) {
+                    $__plEvMode = $__plM[1];
+                }
+            }
+            if ($__plEvMode !== 'standard_lottery') {
+                $isDailyGamePosted = true;
+            }
         }
 
         skai_debug_log('[SKAI SAVE TRACE] phase=payload_read numbers_json_len=' . strlen($numbersJson) . ' top_combos_len=' . strlen($evidenceJson) . ' daily_top_combos_len=' . strlen($dailyTopCombsStr) . ' pick_length=' . (int)$pickLengthPosted . ' is_daily_posted=' . ($isDailyGamePosted ? '1' : '0') . ' notes_len=' . strlen($labelInput));
